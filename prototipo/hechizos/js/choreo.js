@@ -15,8 +15,8 @@ const sym = p => [p[0], -p[1], p[2]];
 // una clave: t, y campos opcionales. Lo que no se indica se mantiene de la clave anterior.
 function K(t, o) { return Object.assign({ t }, o); }
 const SCAL = ['yaw', 'pitch', 'roll', 'dip', 'shx', 'shz', 'step', 'look', 'hip', 'gaze', 'wide'];
-function compile(keys) {
-  const out = []; let prev = REST;
+function compile(keys, base) {
+  const out = []; let prev = base || REST;
   for (const k of keys) {
     const a = new Float32Array(prev); const set = (i, v) => { if (v) for (let j = 0; j < v.length; j++) a[i + j] = v[j]; };
     set(CH.Lp, k.lp); set(CH.Ln, k.ln); set(CH.Ld, k.ld); set(CH.Rp, k.rp); set(CH.Rn, k.rn); set(CH.Rd, k.rd); set(CH.Lf, k.lf); set(CH.Rf, k.rf);
@@ -106,9 +106,10 @@ const CAST = { active: false, spell: null, id: '', form: 0, t: 0, evI: 0, spellT
 function ctlStep(dt) {
   prv.set(cur);
   if (CAST.spell) {
-    CAST.t += dt; sampleKeys(CAST.spell.keys, CAST.t, raw);
-    if (CAST.t > CAST.spell.dur + 0.4) { CAST.active = false; CAST.spell = null; }
-  } else raw.set(REST);
+    CAST.t += dt; const sp = CAST.spell, tt = sp.rev ? sp.dur - CAST.t : CAST.t; sampleKeys(sp.keys, tt, raw);
+    if (sp.dyn) sp.dyn(tt);
+    if (CAST.t > sp.dur + 0.4) { CAST.active = false; CAST.spell = null; if (typeof swordIdleState === 'function') swordIdleState(); }
+  } else if (typeof SW !== 'undefined' && SW.built && SW.drawn) { raw.set(REST_DRAWN); swordDynIdle(); } else raw.set(REST);
   for (let i = 0; i < NCH; i++) {
     const w = SPW[i], z = SPZ[i];
     const a = w * w * (raw[i] - cur[i]) - 2 * z * w * vl[i];

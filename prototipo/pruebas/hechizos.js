@@ -53,6 +53,7 @@ const SHOTS = {
   const i2 = await ev(() => window.__HECHIZOS__.info());
   ok(i2.geometries === i1.geometries && i2.textures === i1.textures, `memoria estable tras 3 lanzamientos de cada elemento y forma (geometrías ${i1.geometries}→${i2.geometries}, texturas ${i1.textures}→${i2.textures}, programas ${i1.programs}→${i2.programs})`);
   ok(i2.programs === i1.programs, 'sin shaders nuevos tras el calentamiento');
+  const shot = async (name) => { const f = path.join(caps, name + '.png'); await p.screenshot({ path: f }); toWebp(f, f.replace('.png', '.webp')); };
   // ---- sin asignaciones por fotograma: heap de JS estable en 600 pasos (reposo + lanzamiento)
   const alloc = async (casting) => ev(async casting => {
     const W = window.__HECHIZOS__; W.idle(); W.step(120, true); if (casting) W.cast('rayo', 0);
@@ -61,8 +62,6 @@ const SHOTS = {
   const aTick = await ev(async () => { const W = window.__HECHIZOS__; W.idle(); W.step(120, true); gc && gc(); const a = performance.memory.usedJSHeapSize; for (let i = 0; i < 2000; i++) W.step(1, true); return (performance.memory.usedJSHeapSize - a) / 2000; });
   ok(aTick < 600, `lógica + pose + efectos en reposo sin asignaciones (${Math.round(aTick)} B/paso, sin render)`);
   const aIdle = await alloc(false); ok(aIdle < 20000, `render + composición en reposo sin crecimiento apreciable (${Math.round(aIdle)} B/fotograma, asignaciones internas de three.js)`);
-  // ---- capturas en el máximo de cada elemento y forma
-  const shot = async (name) => { const f = path.join(caps, name + '.png'); await p.screenshot({ path: f }); toWebp(f, f.replace('.png', '.webp')); };
   await ev(() => document.getElementById('bOcultar').click());
   for (const el of els) for (const f of [0, 1]) {
     const [t, cam] = SHOTS[el][f];
@@ -72,6 +71,71 @@ const SHOTS = {
     await shot(`${el}_${f}`);
     await st(60 * 9, true);
   }
+
+  // ================= MODO ESPADA IMBUIDA =================
+  const W = {
+    until: async (cond, max, n = 3) => { let s; for (let i = 0; i < max; i += n) { s = await st(n, true); if (cond(s)) return s; } return s; },
+    sw: s => s.sword,
+  };
+  await ev(() => { window.__HECHIZOS__.mode('espada'); window.__HECHIZOS__.el('fuego'); });
+  s = await st(60, true); ok(s.sword && !s.sword.drawn && !s.sword.attached, 'espada: al empezar está enfundada');
+  await ev(() => window.__HECHIZOS__.espada('desenvainar'));
+  let grips = [], sawPull = false;
+  for (let i = 0; i < 130; i++) { s = await st(1, true); if (s.sword.attached) grips.push(s.sword.gripDist); if (s.sword.pull > 0.3) sawPull = true; }
+  s = await st(60, true);
+  ok(s.sword.drawn && s.sword.attached && s.sword.gripDist < 0.12, `espada: tras desenvainar pasa a la mano derecha (la palma está a ${(s.sword.gripDist * 100).toFixed(1)} cm del puño)`);
+  ok(Math.max(...grips) < 0.2 && sawPull, `espada: la mano la agarra en la vaina y tira sin soltarla (máx. ${(Math.max(...grips) * 100).toFixed(1)} cm; vaina retrocede)`);
+  const sheathDist = Math.hypot(s.sword.tip[0] - s.sword.gripC[0], s.sword.tip[1] - s.sword.gripC[1], s.sword.tip[2] - s.sword.gripC[2]);
+  ok(sheathDist > 0.8, `espada: hoja fuera de la vaina (punta a ${sheathDist.toFixed(2)} m del puño)`);
+  // imbuir: la mano izquierda recorre la hoja
+  const imb = {};
+  for (const el of els) {
+    await ev(el => { window.__HECHIZOS__.el(el); window.__HECHIZOS__.espada('imbuir'); }, el);
+    let minS = 9, maxS = -1, firstS = null, near = 0, n = 0;
+    for (let i = 0; i < 260; i++) { s = await st(1, true); const w = s.sword; if (w.phase === 'imbuir' && w.imbued) { if (w.leftDist < 0.2) { near++; minS = Math.min(minS, w.leftS); maxS = Math.max(maxS, w.leftS); if (firstS === null) firstS = w.leftS; } } if (w.phase === '' && i > 60) break; }
+    imb[el] = { minS, maxS, near, imbued: s.sword.imbued, p: s.sword.imbueP, shell: s.sword.shell };
+    ok(s.sword.imbued === el && s.sword.imbueP > 0.95, `espada ${el}: el estado de imbuido es el elemento (imbued=${s.sword.imbued}, progreso ${s.sword.imbueP})`);
+    ok(near > 20 && firstS < 0.35 && maxS > 0.7, `espada ${el}: la mano izquierda recorre la hoja de la guarda (${firstS && firstS.toFixed(2)}) a la punta (${maxS.toFixed(2)}) a <20 cm`);
+    await st(60, true);
+  }
+  // atacar: cada tajo crea un corte y reduce la vida del muñeco; al llegar a 0 se reinicia
+  await ev(() => window.__HECHIZOS__.el('hielo'));
+  const hp = [(await st(1, true)).sword.hp]; let seenC = 0, resets = 0, lastTot = (await st(1, true)).sword.total, maxCres = 0;
+  await ev(() => window.__HECHIZOS__.espada('atacar'));
+  for (let i = 0; i < 60 * 9; i++) { s = await st(1, true); const w = s.sword; maxCres = Math.max(maxCres, w.crescents); if (w.hp !== hp[hp.length - 1]) hp.push(w.hp); if (w.total !== lastTot) { seenC += w.total - lastTot; lastTot = w.total; } }
+  ok(seenC === 3, `espada: «atacar» crea 3 cortes de energía (${seenC}, hasta ${maxCres} a la vez)`);
+  ok(hp.length >= 4 && hp[1] < hp[0] && hp[2] < hp[1] && hp[3] < hp[2], `espada: cada tajo reduce la vida del muñeco (${hp.join(' → ')})`);
+  await ev(() => window.__HECHIZOS__.espada('atacar'));
+  hp.length = 0; hp.push((await st(1, true)).sword.hp);
+  for (let i = 0; i < 60 * 8; i++) { s = await st(1, true); if (s.sword.hp !== hp[hp.length - 1]) hp.push(s.sword.hp); }
+  ok(hp.some((v, i) => i > 0 && v > hp[i - 1]) && hp[hp.length - 1] === 100 || hp.includes(100) && hp.length > 3, `espada: el muñeco se reinicia al llegar a 0 (${hp.join(' → ')})`);
+  // envainar
+  await ev(() => window.__HECHIZOS__.espada('envainar')); s = await st(60 * 4, true); ok(!s.sword.drawn && !s.sword.attached && !s.sword.imbued, 'espada: envainar devuelve la espada a la vaina y quita el imbuido');
+  // memoria: varias secuencias completas con render
+  const seqRun = async (el) => { await ev(el => { window.__HECHIZOS__.el(el); window.__HECHIZOS__.espada('secuencia'); }, el); for (const n of [120, 100, 60, 60, 60, 60, 60, 60]) { await st(n, true); await st(1); } };
+  for (const el of els) await seqRun(el);
+  await st(60 * 5, true); await st(1);
+  const j1 = await ev(() => window.__HECHIZOS__.info());
+  for (let k = 0; k < 3; k++) for (const el of els) await seqRun(el);
+  await st(60 * 5, true); await st(1);
+  const j2 = await ev(() => window.__HECHIZOS__.info());
+  ok(j2.geometries === j1.geometries && j2.textures === j1.textures && j2.programs === j1.programs, `espada: sin fugas tras varias secuencias (geometrías ${j1.geometries}→${j2.geometries}, texturas ${j1.textures}→${j2.textures}, programas ${j1.programs}→${j2.programs})`);
+  // capturas: imbuir y corte por elemento
+  await ev(() => document.getElementById('bOcultar').click());
+  await ev(() => window.__HECHIZOS__.espada('envainar')); await st(60 * 4, true);
+  for (const el of els) {
+    await ev(el => { window.__HECHIZOS__.el(el); window.__HECHIZOS__.cameraAt(1.4, 1.5, 1.5, 0, 1.25, 0.2); window.__HECHIZOS__.espada('imbuir'); }, el);
+    s = await W.until(s => s.sword.imbued === el && s.sword.imbueP > 0.92 && s.sword.phase === 'imbuir', 60 * 6); await st(8, true); await st(1);
+    await shot(`espada_${el}_imbuir`);
+    await ev(() => window.__HECHIZOS__.espada('atacar'));
+    s = await W.until(s => s.sword.crescentPos && s.sword.crescentPos[2] > 3.6, 60 * 6, 2); const c = s.sword.crescentPos;
+    if (c) await ev(c => window.__HECHIZOS__.cameraAt(c[0] - 2.4, c[1] + 0.5, c[2] - 3.4, c[0] + 0.6, c[1] - 0.1, c[2] + 2.2), c);
+    await st(1); await shot(`espada_${el}_corte`);
+    await st(60 * 5, true);
+    ok(true, `espada ${el}: capturas de imbuir y corte`);
+  }
+  await ev(() => window.__HECHIZOS__.espada('envainar')); await st(60 * 4, true);
+  await ev(() => window.__HECHIZOS__.mode('hechizo'));
   // ---- calidad baja y UI
   await ev(() => { window.__HECHIZOS__.quality('bajo'); window.__HECHIZOS__.cast('fuego', 0); }); s = await st(100, true); ok(s.fx.total > 0, 'calidad baja funciona');
   await ev(() => window.__HECHIZOS__.quality('alto'));

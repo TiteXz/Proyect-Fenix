@@ -65,7 +65,7 @@ new THREE.GLTFLoader().parse(b64ToBuf(GLB_B64), '', gltf => {
   }
   mixer.update(0); char.updateMatrixWorld(true);
   B.head.getWorldQuaternion(tq); headFwdLocal.set(0, 0, 1).applyQuaternion(tq.invert());
-  ready = true;
+  ready = true; if (typeof buildSword === 'function') buildSword();
 }, e => { $('estado').textContent = 'Error al cargar: ' + e.message; console.error(e); });
 
 /* ---------- IK de dos huesos y mano ---------- */
@@ -193,10 +193,12 @@ function applyCtl(c, t) {
   const gz = c[CH.gaze];
   if (gz > 0) {
     lookP.copy(TGT_AIM); lookP.y += c[CH.look] * 7; lookP.z -= c[CH.look] * 2;
+    if (typeof SW !== 'undefined' && SW.lookWs > 0.001) lookP.lerp(SW.lookPt, SW.lookWs);
     wp(B.head, tB); tC.subVectors(lookP, tB).normalize();
     const yd = Math.max(-1.1, Math.min(1.1, Math.atan2(tC.dot(leftW), tC.dot(fwdW)) * 0.8));
     const pd = Math.max(-0.6, Math.min(0.7, Math.asin(Math.max(-1, Math.min(1, tC.y)))));
     lookNoRoll(B.neck_01, 0.4 * gz, yd, pd, fwdW, leftW); lookNoRoll(B.head, 1.0 * gz, yd, pd, fwdW, leftW);
   }
   palmFrame(H.l, PF.l); palmFrame(H.r, PF.r);
+  if (typeof SW !== 'undefined' && SW.built) swordPost();
 }

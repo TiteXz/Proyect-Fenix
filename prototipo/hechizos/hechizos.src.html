@@ -24,6 +24,11 @@
   #bLanzar { flex: 1; background: #ff7a2f; color: #1b0a02; border-color: #ff7a2f; font-weight: 700; }
   #estado { font-weight: 600; font-size: 12px; color: var(--mute); }
   #ui.oculto { display: none; }
+  .solo-espada { display: none !important; } body.espada .solo-espada { display: flex !important; } body.espada .solo-hechizo { display: none !important; }
+  #hpbar { position: fixed; left: 0; top: 0; width: 130px; height: 12px; margin-left: -65px; border-radius: 6px; background: rgba(10,14,20,.75); border: 1px solid rgba(255,255,255,.35); overflow: hidden; display: none; pointer-events: none; will-change: transform; }
+  #hpbar > div { height: 100%; width: 100%; background: linear-gradient(90deg, #d33a2c, #f0a13a); transition: width .18s; }
+  #dmg .n { position: fixed; left: 0; top: 0; font-weight: 800; font-size: 22px; color: #fff; text-shadow: 0 2px 4px #000, 0 0 8px currentColor; pointer-events: none; display: none; will-change: transform; }
+  #dmg .n.big { font-size: 32px; }
   #bMostrar { position: fixed; left: 12px; top: 12px; display: none; width: 40px; height: 40px; padding: 0; font-size: 18px; background: var(--panel); }
   #bMostrar.ver { display: block; }
   #fab { position: fixed; right: 14px; bottom: 14px; min-height: 48px; padding: 0 22px; font-weight: 700; background: #ff7a2f; color: #1b0a02; border-color: #ff7a2f; display: none; }
@@ -38,9 +43,12 @@
 <canvas id="cv" aria-label="Escena de hechizos"></canvas>
 <div id="ui" role="region" aria-label="Controles del visor de hechizos">
   <div><h1>Visor de hechizos</h1><p class="sub">Elige elemento y forma, pulsa Lanzar (o Espacio). Arrastra para orbitar. H oculta el panel.</p></div>
+  <div class="row" role="group" aria-label="Modo" id="gModo"><label>Modo</label></div>
   <div class="row" role="group" aria-label="Elemento" id="gEl"><label>Elemento</label></div>
-  <div class="row" role="group" aria-label="Forma" id="gForma"><label>Forma</label></div>
-  <div class="row"><button id="bLanzar">Lanzar</button><button id="bBucle" aria-pressed="false" title="Repite el hechizo en bucle">Bucle</button></div>
+  <div class="row solo-hechizo" role="group" aria-label="Forma" id="gForma"><label>Forma</label></div>
+  <div class="row solo-hechizo"><button id="bLanzar">Lanzar</button><button id="bBucle" aria-pressed="false" title="Repite el hechizo en bucle">Bucle</button></div>
+  <div class="row solo-espada" role="group" aria-label="Espada imbuida" id="gEspada"><label>Espada: usa el elemento elegido. Teclas V, I, T, G</label>
+    <button id="bDesenv" title="Desenvainar / envainar (V)">Desenvainar</button><button id="bImbuir" title="Imbuir la hoja (I)">Imbuir</button><button id="bAtacar" title="Combo de 3 tajos (T)">Atacar</button><button id="bSecuencia" title="Desenvainar, imbuir y 3 tajos (G)">Secuencia completa</button></div>
   <div class="row"><label for="rVel">Velocidad <b id="vVel">1</b>×</label><input id="rVel" type="range" min="0.1" max="1" step="0.05" value="1"></div>
   <div class="row" role="group" aria-label="Cámara" id="gCam"><label>Cámara</label></div>
   <div class="row"><label for="sCal">Calidad</label><select id="sCal"><option value="alto">Alta</option><option value="bajo">Baja</option></select>
@@ -49,6 +57,7 @@
 </div>
 <button id="bMostrar" title="Mostrar el panel (tecla H)" aria-label="Mostrar el panel">☰</button>
 <button id="fab" aria-label="Lanzar hechizo">Lanzar</button>
+<div id="hpbar" role="progressbar" aria-label="Vida del muñeco" aria-valuemin="0" aria-valuemax="100"><div></div></div><div id="dmg" aria-hidden="true"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>

@@ -11,7 +11,7 @@ proto = os.path.dirname(here)
 glb = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, 'juego', 'public', 'assets', 'personajes', 'heroe.glb')
 out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(here, 'hechizos.html')
 TEXDIR = os.path.join(proto, 'exterior', 'assets')
-JS = ['scene.js', 'rig.js', 'choreo.js', 'fx_core.js', 'fx_elementos.js', 'fx_extra.js', 'main.js']
+JS = ['scene.js', 'rig.js', 'choreo.js', 'sword.js', 'fx_core.js', 'fx_elementos.js', 'fx_extra.js', 'sword_fx.js', 'main.js']
 
 b64 = lambda p: 'data:image/webp;base64,' + base64.b64encode(open(p, 'rb').read()).decode()
 s = open(os.path.join(here, 'hechizos.src.html'), encoding='utf-8').read()

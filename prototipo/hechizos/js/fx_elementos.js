@@ -147,12 +147,13 @@ function fuegoImpacto(x, y, z, form) {
 
 /* ============================== marco ============================== */
 const FX = {
-  el: 'fuego', form: 0, t: 0, fc: 0,
-  begin(el, form) { this.el = el; this.form = form; RNG.seed(1000 + ELEMENTOS.findIndex(e => e[0] === el) * 77 + form); if (E[el]) E[el].begin(form); },
-  event(n) { if (E[this.el]) E[this.el].event(n); },
+  el: 'fuego', form: 0, t: 0, fc: 0, mode: 'hechizo',
+  beginSword() { this.mode = 'espada'; },
+  begin(el, form) { this.mode = 'hechizo'; if (typeof swordSnapSheathe === 'function' && SW.built) swordSnapSheathe(); this.el = el; this.form = form; RNG.seed(1000 + ELEMENTOS.findIndex(e => e[0] === el) * 77 + form); if (E[el]) E[el].begin(form); },
+  event(n) { if (this.mode === 'espada') SWM.event(n); else if (E[this.el]) E[this.el].event(n); },
   update(dt, ct, casting) {
     this.t += dt; this.fc++;
-    if (E[this.el]) E[this.el].update(dt, ct, casting);
+    if (this.mode === 'espada') SWM.update(dt, ct, casting); else if (E[this.el]) E[this.el].update(dt, ct, casting);
     for (const p of POOLS) p.update(dt, this.t);
     for (const l of LIGHTS) { if (l.i < 0.01 && l.i > -0.01) l.i = 0; }
     if (GRADE.flash > 0) GRADE.flash = Math.max(0, GRADE.flash - dt * 1.2);
@@ -164,10 +165,10 @@ const FX = {
     for (const d of DECALS) d.hide();
     volA.hide(); volB.hide();
     for (const l of LIGHTS) l.i = 0;
-    GRADE.flash = 0; this.t = 0; this.fc = 0;
+    GRADE.flash = 0; this.t = 0; this.fc = 0; if (typeof SWM !== 'undefined') SWM.reset();
     if (E[this.el]) E[this.el].reset && E[this.el].reset();
   },
-  busy() { return !!(E[this.el] && E[this.el].busy()) || POOLS.some(p => p.n > 0 && p !== heatP && p !== ringP); },
+  busy() { if (this.mode === 'espada') return SWM.busy(); return !!(E[this.el] && E[this.el].busy()) || POOLS.some(p => p.n > 0 && p !== heatP && p !== ringP); },
   stats() { const o = {}; let tot = 0; for (const p of POOLS) { o[p.mode] = p.n; tot += p.n; } o.total = tot; return o; },
   sync() { fxSyncUniforms(); nDist = heatP.n + ringP.n; },
   quality() { for (const p of POOLS) p.clear(); },
